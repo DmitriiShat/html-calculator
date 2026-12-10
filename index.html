@@ -258,8 +258,9 @@
     <div class="keys">
       <button type="button" class="science wide" data-key="sin" aria-label="Синус в градусах">sin (°)</button>
       <button type="button" class="science wide" data-key="sqrt" aria-label="Квадратный корень">√</button>
-      <button type="button" class="utility wide" data-key="clear" aria-label="Очистить">AC</button>
+      <button type="button" class="utility" data-key="clear" aria-label="Очистить">AC</button>
       <button type="button" class="utility" data-key="backspace" aria-label="Удалить последний символ">⌫</button>
+      <button type="button" class="operator" data-key="%" aria-label="Процент, разделить на 100">%</button>
       <button type="button" class="operator" data-key="/" aria-label="Разделить">÷</button>
       <button type="button" data-key="7">7</button>
       <button type="button" data-key="8">8</button>
@@ -304,6 +305,17 @@
       '-': { symbol: '−', calculate: (left, right) => left - right },
       '*': { symbol: '×', calculate: (left, right) => left * right },
       '/': { symbol: '÷', calculate: (left, right) => left / right }
+    };
+    const unaryOperations = {
+      '%': { label: (value) => `${value}%`, calculate: (number) => number / 100 },
+      sqrt: { label: (value) => `√(${value})`, calculate: Math.sqrt },
+      sin: {
+        label: (value) => `sin(${value}°)`,
+        calculate(number) {
+          const angle = number % 360;
+          return angle % 180 === 0 ? 0 : Math.sin(angle * Math.PI / 180);
+        }
+      }
     };
     const keyboardActions = {
       ',': '.', Enter: '=', Escape: 'clear', Delete: 'clear', Backspace: 'backspace'
@@ -434,9 +446,10 @@
       startNewInput = true;
     }
 
-    function applyScientific(key) {
+    function applyUnaryOperation(key) {
+      const operation = unaryOperations[key];
       const number = Number(input);
-      const label = key === 'sqrt' ? `√(${format(input)})` : `sin(${format(input)}°)`;
+      const label = operation.label(format(input));
       expression.textContent = operator ? `${binaryPrefix()} ${label}` : `${label} =`;
       startNewInput = true;
 
@@ -445,10 +458,7 @@
         return;
       }
 
-      const angle = number % 360;
-      const radians = (angle % 180 === 0 ? 0 : angle) * Math.PI / 180;
-      const value = key === 'sqrt' ? Math.sqrt(number) : Math.sin(radians);
-      storeResult(value, label);
+      storeResult(operation.calculate(number), label);
       if (operator) operandExpression = label;
     }
 
@@ -476,8 +486,8 @@
         }
       } else if (key === '=') {
         if (hasSecondOperand() && !error) calculate();
-      } else if ((key === 'sin' || key === 'sqrt') && !error) {
-        applyScientific(key);
+      } else if (Object.hasOwn(unaryOperations, key) && !error) {
+        applyUnaryOperation(key);
       } else if (Object.hasOwn(operations, key) && !error) {
         selectOperator(key);
       }
@@ -511,7 +521,7 @@
       if (event.key === 'Enter' && event.target.matches('button:focus-visible, summary:focus-visible')) return;
 
       const key = keyboardActions[event.key] ?? event.key;
-      if (!/^[0-9.+*/=-]$/.test(key) && !['clear', 'backspace'].includes(key)) return;
+      if (!/^[0-9.+*/=%-]$/.test(key) && !['clear', 'backspace'].includes(key)) return;
 
       event.preventDefault();
       handleKey(key);
