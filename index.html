@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1018">
+  <title>Калькулятор</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #0e1018;
+      color: #f1f2fb;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      padding: 1rem;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 24%, #252440, transparent 65%);
+    }
+
+    .calculator {
+      width: min(100%, 25rem);
+      padding: clamp(1rem, 5vw, 1.75rem);
+      border: 1px solid #33354a;
+      border-radius: 1.75rem;
+      background: #191b28;
+      box-shadow: 0 1.5rem 4rem #080911a6;
+    }
+
+    h1 {
+      margin: 0 0 1rem;
+      font-size: 1.125rem;
+      font-weight: 650;
+    }
+
+    .display {
+      display: grid;
+      gap: .25rem;
+      min-height: 7rem;
+      margin-bottom: 1rem;
+      padding: .875rem 1rem;
+      align-content: end;
+      border: 1px solid #2a2c40;
+      border-radius: 1.125rem;
+      background: #10121d;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .expression {
+      min-height: 1.25rem;
+      color: #b0b3cc;
+      font-size: .875rem;
+      line-height: 1.25rem;
+      overflow-wrap: anywhere;
+    }
+
+    output {
+      font-size: clamp(2.25rem, 10vw, 3.25rem);
+      font-weight: 650;
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+
+    output.compact {
+      font-size: clamp(1.125rem, 5.4vw, 1.75rem);
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .625rem;
+    }
+
+    button {
+      min-width: 0;
+      min-height: 3.5rem;
+      padding: .375rem;
+      border: 1px solid #36394e;
+      border-radius: .875rem;
+      background: #242637;
+      color: inherit;
+      font: inherit;
+      font-size: 1.25rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible {
+      outline: 2px solid #cbc4ff;
+      outline-offset: 2px;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .wide {
+      grid-column: span 2;
+    }
+
+    .utility {
+      color: #c6c9de;
+    }
+
+    .operator {
+      border-color: #474268;
+      background: #302c49;
+      color: #d8d0ff;
+    }
+
+    .equals {
+      border-color: #b2a6ff;
+      background: #b2a6ff;
+      color: #18132e;
+    }
+
+    @media (hover: hover) {
+      button:hover { background: #34374e; }
+      .operator:hover { background: #433b66; }
+      .equals:hover { background: #c6bdff; }
+    }
+  </style>
+</head>
+<body>
+  <main class="calculator" aria-labelledby="title">
+    <h1 id="title">Калькулятор</h1>
+    <div class="display">
+      <div id="expression" class="expression"></div>
+      <output id="result" aria-label="Результат">0</output>
+    </div>
+    <div class="keys">
+      <button type="button" class="utility wide" data-key="clear" aria-label="Очистить">AC</button>
+      <button type="button" class="utility" data-key="backspace" aria-label="Удалить последний символ">⌫</button>
+      <button type="button" class="operator" data-key="/" aria-label="Разделить">÷</button>
+      <button type="button" data-key="7">7</button>
+      <button type="button" data-key="8">8</button>
+      <button type="button" data-key="9">9</button>
+      <button type="button" class="operator" data-key="*" aria-label="Умножить">×</button>
+      <button type="button" data-key="4">4</button>
+      <button type="button" data-key="5">5</button>
+      <button type="button" data-key="6">6</button>
+      <button type="button" class="operator" data-key="-" aria-label="Вычесть">−</button>
+      <button type="button" data-key="1">1</button>
+      <button type="button" data-key="2">2</button>
+      <button type="button" data-key="3">3</button>
+      <button type="button" class="operator" data-key="+" aria-label="Сложить">+</button>
+      <button type="button" class="wide" data-key="0">0</button>
+      <button type="button" data-key="." aria-label="Десятичная запятая">,</button>
+      <button type="button" class="equals" data-key="=" aria-label="Равно">=</button>
+    </div>
+  </main>
+
+  <script>
+    const result = document.querySelector('#result');
+    const expression = document.querySelector('#expression');
+    const keys = document.querySelector('.keys');
+    const operations = {
+      '+': { symbol: '+', calculate: (left, right) => left + right },
+      '-': { symbol: '−', calculate: (left, right) => left - right },
+      '*': { symbol: '×', calculate: (left, right) => left * right },
+      '/': { symbol: '÷', calculate: (left, right) => left / right }
+    };
+    const keyboardActions = {
+      ',': '.', Enter: '=', Escape: 'clear', Delete: 'clear', Backspace: 'backspace'
+    };
+
+    let input = '0';
+    let stored = null;
+    let operator = null;
+    let startNewInput = false;
+    let error = '';
+
+    function format(value) {
+      return String(value).replace('.', ',').replace(/-/g, '−');
+    }
+
+    function render() {
+      const text = error || format(input);
+      result.textContent = text;
+      result.classList.toggle('compact', text.length > 8 || Boolean(error));
+    }
+
+    function clear() {
+      input = '0';
+      stored = null;
+      operator = null;
+      startNewInput = false;
+      error = '';
+      expression.textContent = '';
+    }
+
+    function enterDigit(key) {
+      if (startNewInput) {
+        input = '0';
+        startNewInput = false;
+        if (!operator) expression.textContent = '';
+      }
+
+      if (key === '.') {
+        if (!input.includes('.')) input += '.';
+      } else if (input.replace(/[^0-9]/g, '').length < 12) {
+        input = input === '0' ? key : input + key;
+      }
+    }
+
+    function calculate() {
+      const right = Number(input);
+      expression.textContent = `${format(stored)} ${operations[operator].symbol} ${format(input)} =`;
+
+      const value = operations[operator].calculate(stored, right);
+      if (operator === '/' && right === 0) {
+        error = 'Деление на ноль';
+      } else if (!Number.isFinite(value)) {
+        error = 'Число слишком велико';
+      } else {
+        input = String(Number(value.toPrecision(12)));
+      }
+
+      stored = null;
+      operator = null;
+      startNewInput = true;
+    }
+
+    function selectOperator(key) {
+      if (operator && !startNewInput) calculate();
+      if (error) return;
+
+      stored = Number(input);
+      operator = key;
+      startNewInput = true;
+      expression.textContent = `${format(stored)} ${operations[key].symbol}`;
+    }
+
+    function handleKey(key) {
+      if (key === 'clear') {
+        clear();
+      } else if (/^[0-9.]$/.test(key)) {
+        if (error) clear();
+        enterDigit(key);
+      } else if (key === 'backspace') {
+        if (error) {
+          clear();
+        } else if (!startNewInput) {
+          input = input.slice(0, -1) || '0';
+        }
+      } else if (key === '=') {
+        if (operator && !startNewInput) calculate();
+      } else if (Object.hasOwn(operations, key) && !error) {
+        selectOperator(key);
+      }
+
+      render();
+    }
+
+    keys.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-key]');
+      if (button) handleKey(button.dataset.key);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'Enter' && event.target.matches('button:focus-visible')) return;
+
+      const key = keyboardActions[event.key] ?? event.key;
+      if (!/^[0-9.+*/=-]$/.test(key) && !['clear', 'backspace'].includes(key)) return;
+
+      event.preventDefault();
+      handleKey(key);
+    });
+  </script>
+</body>
+</html>
